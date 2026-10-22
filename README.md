@@ -17,7 +17,7 @@
 
 ---
 
-## 📦 下载安装
+## 下载安装
 
 - **GitHub Release**：[XJAU-Helper_v1.4.1.hap](https://github.com/FengHDSL/XJAU-Helper/raw/release-assets/XJAU-Helper_v1.4.1.hap)（[Release 页](https://github.com/FengHDSL/XJAU-Helper/releases/tag/v1.4.1)）
 - **GitHub**：[XJAU-Helper](https://github.com/FengHDSL/XJAU-Helper)
@@ -26,7 +26,14 @@
 - **华为应用市场（邀测）**：[华为邀测](https://appgallery.huawei.com/link/invite-test-wap?taskId=1f7d34de07e40ed40bd5156b8d38c1bd&invitationCode=7ykq2YFTIFF)，邀测邀请码：`7ykq2YFTIFF`
 
 ---
+## 移植实例参考
 
+下载完整源码，提交给AI，根据AI指引，寻找并提交相关网址，再测试，可完成移植，当前仅支持正方V9.0系统。
+成功移植实例参考：[**NJMU-Helper**](https://github.com/xiopeng32-ai/NJMU-Helper)（南京医科大学鸿蒙原生校园助手）
+**HAP Store资源站**：[南医助手](https://www.sydxky.cn/detail.php?id=1034)
+欢迎大家尝试！
+
+---
 ## 应用截图
 
 ### 手机端
