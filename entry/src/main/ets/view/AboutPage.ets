@@ -61,7 +61,7 @@ export struct AboutPage {
   /** 调试模式是否开启（日志/联网任一）：驱动「退出调试」红胶囊显隐（AppState 静态字段非响应式，需本地镜像） */
   @State debugActive: boolean = false;
   /** 当前应用版本（与界面「版本」文本保持同步，发版时两处一起改） */
-  private readonly currentVersion: string = '1.4.1';
+  private readonly currentVersion: string = '1.4.2';
   /** 检查更新请求进行中 */
   @State checkingUpdate: boolean = false;
   /** 连点计时器（超时重置计数） */
@@ -239,7 +239,7 @@ export struct AboutPage {
           ]
         }).then((res) => {
           if (res.index === 0) {
-            this.openUpdateSite();
+            this.openBrowser('https://www.sydxky.cn/detail.php?id=796');
           }
         });
       } else if (cmp > 0) {
@@ -297,14 +297,14 @@ export struct AboutPage {
     return 0;
   }
 
-  /** 用系统浏览器打开 HAP 资源站更新页 */
-  private openUpdateSite(): void {
+  /** 用系统浏览器打开链接（HAP 资源站更新页 / 澄笺商店页 / 参与邀测页共用） */
+  private openBrowser(url: string): void {
     try {
       const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const want: Want = {
         action: 'ohos.want.action.viewData',
         entities: ['entity.system.browsable'],
-        uri: 'https://www.sydxky.cn/detail.php?id=796'
+        uri: url
       };
       ctx.startAbility(want);
     } catch (e) {
@@ -340,6 +340,26 @@ export struct AboutPage {
       }
       .alignItems(VerticalAlign.Center)
       .padding({ left: 18, right: 18, top: 8, bottom: 8 })
+    }
+  }
+
+  /** 「参与邀测」胶囊：玻璃底 + 主题色文字（与检查更新胶囊并列，跳华为邀测页） */
+  @Builder
+  betaChip() {
+    MaterialButton({
+      btnRadius: 18,
+      btnBg: GlassMaterial.surface(this.isDarkMode),
+      btnBlur: GlassMaterial.bgBlur(AppStorage.get<boolean>('immersiveEffect') ?? false),
+      btnBorderW: GlassMaterial.borderWidth(),
+      btnBorderC: GlassMaterial.borderColor(),
+      btnOnClick: (): void => {
+        this.openBrowser('https://appgallery.huawei.com/apptest/8UdOyMcJtpX');
+      }
+    }) {
+      Text('参与邀测')
+        .fontSize(13)
+        .fontColor(Theme.colorOf(this.themeColor))
+        .padding({ left: 18, right: 18, top: 8, bottom: 8 })
     }
   }
 
@@ -458,9 +478,10 @@ export struct AboutPage {
             .alignItems(HorizontalAlign.Center)
             .padding({ top: 10, bottom: 16 })
 
-            // 检查更新胶囊（应用介绍上方）；调试模式开启时右侧并列「退出调试」红胶囊
+            // 检查更新胶囊（应用介绍上方）；右侧并列「参与邀测」；调试模式开启时再加「退出调试」红胶囊
             Row({ space: 10 }) {
               this.checkUpdateChip()
+              this.betaChip()
               if (this.debugActive) {
                 this.exitDebugChip()
               }
@@ -499,6 +520,58 @@ export struct AboutPage {
                 .margin({ top: 8 })
             }
             .width('100%')
+            }
+
+            // 开发者另一应用「澄笺」推荐卡片（应用介绍下方）：整卡可点，跳应用市场下载页
+            MaterialCard({
+              cardRadius: 16,
+              cardPadding: 14,
+              cardDirection: FlexDirection.Row,
+              cardAlignItems: ItemAlign.Center,
+              cardSpace: 12,
+              cardBg: GlassMaterial.homeCardBg($r('app.color.bg_card')),
+              cardBlur: GlassMaterial.cardBlur(),
+              cardBorderW: GlassMaterial.cardBorderWidth(),
+              cardBorderC: GlassMaterial.borderColor(),
+              cardShadow: GlassMaterial.cardShadowStyle(),
+              cardMargin: { bottom: 12 },
+              cardOnClick: (): void => {
+                this.openBrowser('https://appgallery.huawei.com/app/detail?id=com.litemdreader.lzb&channelId=SHARE&source=appshare');
+              }
+            }) {
+            Image($r('app.media.chengjian_icon'))
+              .width(52)
+              .height(52)
+              .borderRadius(12)
+              .backgroundColor('#FFFFFF')
+              .clip(true)
+            Column() {
+              Row({ space: 8 }) {
+                Text('澄笺')
+                  .fontSize(15)
+                  .fontWeight(this.fwMode === 'follow' ? FontWeight.Bold : AppearanceStore.fontWeight(FontWeight.Bold))
+                  .fontColor($r('app.color.text_primary'))
+                Text('同一开发者出品')
+                  .fontSize(10)
+                  .fontColor(Theme.colorOf(this.themeColor))
+                  .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                  .borderRadius(6)
+                  .backgroundColor(Theme.rgba(Theme.colorOf(this.themeColor), 0.10))
+              }
+              .alignItems(VerticalAlign.Center)
+              Text('极简 Markdown 阅读与写作应用：清爽阅读、专注写作，支持表格编辑器、专注模式、EPUB 导出等特性。')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(GlassMaterial.graySecondary(this.grayTick, $r('app.color.text_secondary'))).fontStyle(GlassMaterial.styleItalic(this.grayTick)).fontWeight(GlassMaterial.styleWeight(this.grayTick)).linearGradient({ angle: 90, colors: GlassMaterial.styleGlowColors(this.grayTick) })
+                .width('100%')
+                .margin({ top: 4 })
+              Text('前往应用市场下载 ›')
+                .fontSize(12)
+                .fontColor(Theme.colorOf(this.themeColor))
+                .margin({ top: 6 })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
             }
 
             // 更新日志：固定只显示最近 CHANGELOG_MAX（5）条；完整历史在「更新日志」页查看

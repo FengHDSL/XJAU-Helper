@@ -3,7 +3,6 @@
  */
 import { http } from '@kit.NetworkKit';
 import { image } from '@kit.ImageKit';
-import { util } from '@kit.ArkTS';
 import { JwApi } from './JwApi';
 import { AppState } from '../common/AppState';
 import { LogStore } from '../common/LogStore';
@@ -42,17 +41,19 @@ export class SearchItem {
 
 export class NewsApi {
   static readonly BASE: string = 'https://news.xjau.edu.cn';
-  /** 板块 → 列表页 URL（键 = NewsPage.tabs 标签短名；全称键已废弃——曾致全部栏目兜底到「要闻」） */
+  /** 板块 → 列表页 URL（2026-12 站点改版为 cityMini 新版；键 = NewsPage.tabs 标签短名，全称键已废弃） */
   static readonly SECTION_URLS: Record<string, string> = {
-    '要闻': 'https://news.xjau.edu.cn/ndyw/list.htm',
-    '综合': 'https://news.xjau.edu.cn/xydt/list.htm',
-    '科研': 'https://news.xjau.edu.cn/kxyj/list.htm',
-    '媒体': 'https://news.xjau.edu.cn/mtnd/list.htm'
+    '要闻': 'https://news.xjau.edu.cn/cityMini/site/ndxw',
+    '综合': 'https://news.xjau.edu.cn/cityMini/site/zhxw',
+    '科研': 'https://news.xjau.edu.cn/cityMini/site/jxky',
+    '媒体': 'https://news.xjau.edu.cn/cityMini/site/mtnd'
   };
+  /** 站内搜索页（cityMini 新版：GET query 参数，翻页追加 &page=N） */
+  static readonly SEARCH_URL: string = 'https://news.xjau.edu.cn/cityMini/site/search';
   /** 已下载的图片（避免重复请求），退出时清空 */
   private static imgCache: Map<string, image.PixelMap> = new Map<string, image.PixelMap>();
 
-  /** 抓指定板块列表页（pageIndex 从 1 开始，>1 请求 listN.htm）→ 并行抓每篇详情取第一张图做缩略图 */
+  /** 抓指定板块列表页（pageIndex 从 1 开始，>1 追加 ?page=N 分页参数）→ 并行抓每篇详情取第一张图做缩略图 */
   static async fetchPage(section: string, pageIndex: number): Promise<NewsItem[]> {
     // 功能浏览模式默认断网；隐藏调试模式（debugNetwork）开启后允许联网
     if (JwApi.USE_MOCK && !AppState.debugNetwork) {
@@ -61,7 +62,8 @@ export class NewsApi {
     const base: string = NewsApi.SECTION_URLS[section] ?? NewsApi.SECTION_URLS['要闻'];
     let url: string = base;
     if (pageIndex > 1) {
-      url = base.replace(/list\.htm$/i, `list${pageIndex}.htm`);
+      // cityMini 列表分页：?page=N（旧版 listN.htm 结构已随站点改版废弃）
+      url = base + '?page=' + pageIndex;
     }
     const t0: number = Date.now();
     const resp = await http.createHttp().request(url, { expectDataType: http.HttpDataType.STRING });
@@ -106,6 +108,49 @@ export class NewsApi {
         date: dMatch !== null ? dMatch[1].replace(/<[^>]+>/g, '').trim() : '',
         thumb: ''
       });
+    }
+    // cityMini 新版列表页未命中旧版 column-news-item 结构 → 通用文章链接兜底解析
+    if (items.length === 0) {
+      return NewsApi.parseGeneric(html);
+    }
+    return items;
+  }
+
+  /** 通用文章链接兜底解析：适配 cityMini 新版站点（结构未知，按文章 URL 特征抽取标题/链接/日期） */
+  private static parseGeneric(html: string): NewsItem[] {
+    const items: NewsItem[] = [];
+    const seen: Set<string> = new Set<string>();
+    // 正则用字符串构造且不含引号字符（href 值连引号一起捕获、下方按字符码剥离，
+    // 避免正则字面量里的引号干扰括号平衡校验——项目已知坑）
+    const aRegex: RegExp = new RegExp('<a[^>]*href=([^\\s>]+)[^>]*>([\\s\\S]*?)<\\/a>', 'gi');
+    let m: RegExpExecArray | null;
+    while ((m = aRegex.exec(html)) !== null) {
+      let href: string = m[1];
+      // href 捕获含包裹引号（39=单引号 / 34=双引号）：首尾成对时剥离
+      if (href.length >= 2) {
+        const first: number = href.charCodeAt(0);
+        const last: number = href.charCodeAt(href.length - 1);
+        if (first === last && (first === 39 || first === 34)) {
+          href = href.substring(1, href.length - 1);
+        }
+      }
+      // 仅接受文章型链接特征（/art/、article_、detail、.html 等），排除导航/首页/搜索链接
+      if (!/(\/art\/|article[_-]|\/detail|\/info\/|\.html?(\?|$))/i.test(href)) { continue; }
+      if (/(javascript:|^#|\/search|login|main\.(htm|html)$|index\.(htm|html)$)/i.test(href)) { continue; }
+      const abs: string = href.startsWith('http') ? href : NewsApi.BASE + href;
+      if (seen.has(abs)) { continue; }
+      const text: string = m[2].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+      if (text.length < 4 || text.length > 120) { continue; }
+      // 日期：锚点结束处向后 300 字符窗口内找 yyyy-mm-dd / yyyy.mm.dd / yyyy/mm/dd
+      const tail: string = html.substring(m.index + m[0].length,
+        Math.min(m.index + m[0].length + 300, html.length));
+      const dm: RegExpMatchArray | null = tail.match(/\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/);
+      const it: NewsItem = new NewsItem();
+      it.title = text;
+      it.url = abs;
+      it.date = dm !== null ? dm[0] : '';
+      items.push(it);
+      seen.add(abs);
     }
     return items;
   }
@@ -160,43 +205,28 @@ export class NewsApi {
     NewsApi.imgCache.clear();
   }
 
-  /** 站内搜索：POST 官方搜索接口，按页返回（每页 10 条左右） */
+  /** 站内搜索：GET cityMini 搜索页（query 参数，翻页追加 &page=N），解析结果 HTML */
   static async search(keyword: string, pageIndex: number): Promise<SearchItem[]> {
     // 功能浏览模式默认断网；调试模式开启后允许
     if (JwApi.USE_MOCK && !AppState.debugNetwork) {
       return [];
     }
-    const jsonStr: string = JSON.stringify([
-      { 'field': 'pageIndex', 'value': pageIndex },
-      { 'field': 'group', 'value': 0 },
-      { 'field': 'searchType', 'value': 1 },
-      { 'field': 'keyword', 'value': keyword },
-      { 'field': 'recommend', 'value': '' },
-      { 'field': 4, 'value': '' },
-      { 'field': 5, 'value': '' },
-      { 'field': 6, 'value': '' },
-      { 'field': 7, 'value': '' }
-    ]);
-    const encoder: util.TextEncoder = new util.TextEncoder();
-    const bytes: Uint8Array = encoder.encodeInto(jsonStr);
-    const b64: util.Base64Helper = new util.Base64Helper();
-    const searchInfo: string = b64.encodeToStringSync(bytes);
-
-    const resp = await http.createHttp().request(
-      'https://news.xjau.edu.cn/_web/_search/api/searchCon/create.rst?_p=YXM9NjEmdD04NjcmZD0yNzI1JnA9MSZtPVNOJg__&tt=' + Math.random(),
-      {
-        method: http.RequestMethod.POST,
-        header: {
-          'Referer': 'https://news.xjau.edu.cn/main.htm',
-          'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36'
-        },
-        extraData: `searchInfo=${searchInfo}`,
-        expectDataType: http.HttpDataType.STRING
-      });
-    const json: Record<string, Object> = JSON.parse(resp.result as string) as Record<string, Object>;
-    const html: string = typeof json['data'] === 'string' ? json['data'] as string : '';
-    return NewsApi.parseSearch(html);
+    let url: string = NewsApi.SEARCH_URL + '?query=' + encodeURIComponent(keyword);
+    if (pageIndex > 1) {
+      url += '&page=' + pageIndex;
+    }
+    const t0: number = Date.now();
+    const resp = await http.createHttp().request(url, {
+      header: {
+        'Referer': NewsApi.BASE + '/',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36'
+      },
+      expectDataType: http.HttpDataType.STRING
+    });
+    const items: SearchItem[] = NewsApi.parseSearch(resp.result as string);
+    LogStore.logNet('新闻', '搜索', `${items.length}条`,
+      { url: url, status: `${resp.responseCode}`, cost: `${Date.now() - t0}ms` });
+    return items;
   }
 
   /** 解析搜索结果 data HTML → SearchItem[] */
@@ -224,6 +254,17 @@ export class NewsApi {
         item.thumb = src;
       }
       items.push(item);
+    }
+    // cityMini 新版搜索页未命中旧版 result_item 结构 → 通用文章链接兜底（分类/出处留空）
+    if (items.length === 0) {
+      const generic: NewsItem[] = NewsApi.parseGeneric(html);
+      for (let i = 0; i < generic.length; i++) {
+        const s: SearchItem = new SearchItem();
+        s.title = generic[i].title;
+        s.url = generic[i].url;
+        s.date = generic[i].date;
+        items.push(s);
+      }
     }
     return items;
   }
