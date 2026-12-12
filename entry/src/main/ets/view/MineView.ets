@@ -288,6 +288,51 @@ export struct MineView {
     }
   }
 
+  /** 执行清除缓存（手机/平板两处入口共用）：
+   *  数据缓存键 → WebView 内存/DOM 存储 → 磁盘缓存目录（模块级+应用级，EL1+EL2）。
+   *  整链路 try 兜底：清理任一步异常都不允许闪退；
+   *  WebView 相关两项（deleteAllData / trimMemoryByPressureLevel 走 native 内核）仅在
+   *  本会话创建过 Web 组件实例后执行——无实例时调用会直接崩溃，JS try-catch 保护不了 native 层。 */
+  private doClearCache(): void {
+    try {
+      // 数据缓存（登录信息/历史账号/登录凭据/用户设置等一律保留）
+      DataStore.remove(DataStore.KEY_PROFILE);
+      DataStore.remove(DataStore.KEY_COURSES);
+      DataStore.remove(DataStore.KEY_TERM_SCORES);
+      DataStore.remove(DataStore.KEY_EXAMS);
+      DataStore.remove(DataStore.KEY_ACADEMIC);
+      DataStore.remove(DataStore.KEY_NOTICES);
+      DataStore.remove(DataStore.KEY_NOTICES_JWC);
+      DataStore.remove(DataStore.KEY_TEACHING_CAL);
+      DataStore.remove(DataStore.KEY_JWC_CAL);
+      DataStore.remove(DataStore.KEY_PHOTO);
+      DataStore.remove(DataStore.KEY_CACHE_TIME);
+      // 课表"每天只查询一次"标记：清除后下次进入课表会重新查询识别
+      DataStore.remove(DataStore.KEY_COURSES_FETCH);
+      // 清 WebView DOM 存储（新闻等网页缓存），保留 Cookie（教务登录会话）
+      if (AppStorage.get<boolean>('webInstanceCreated') ?? false) {
+        try {
+          webview.WebStorage.deleteAllData();
+        } catch (e) {
+          // ignore
+        }
+        // 先释放 WebView 内存（释放对缓存文件的句柄），再删磁盘缓存
+        this.trimWebMemory();
+      }
+      // 清空应用磁盘缓存（模块级+应用级，EL1+EL2 四个目录：WebView HTTP 缓存、导出临时文件等）
+      this.clearAllCache();
+      this.getUIContext().getPromptAction().showToast({ message: '已清除缓存（保留登录信息与设置）' });
+    } catch (e) {
+      // 清理链路异常兜底：提示但不闪退
+      try {
+        this.getUIContext().getPromptAction().showToast({ message: '缓存清理完成（部分项目可能未清除）' });
+      } catch (e2) {
+        // ignore
+      }
+    }
+    this.refreshCacheSize(500);
+  }
+
   /** 导出备份：全部应用信息 → .xnd 加密容器（纯 ArkTS 实现，密码保护） */
   private exportBackup(password: string): void {
     try {
@@ -1216,32 +1261,7 @@ export struct MineView {
                   ]
                 }).then((res) => {
                   if (res.index === 1) {
-                    // 数据缓存（登录信息/历史账号/登录凭据/用户设置等一律保留）
-                    DataStore.remove(DataStore.KEY_PROFILE);
-                    DataStore.remove(DataStore.KEY_COURSES);
-                    DataStore.remove(DataStore.KEY_TERM_SCORES);
-                    DataStore.remove(DataStore.KEY_EXAMS);
-                    DataStore.remove(DataStore.KEY_ACADEMIC);
-                    DataStore.remove(DataStore.KEY_NOTICES);
-                    DataStore.remove(DataStore.KEY_NOTICES_JWC);
-                    DataStore.remove(DataStore.KEY_TEACHING_CAL);
-                    DataStore.remove(DataStore.KEY_JWC_CAL);
-                    DataStore.remove(DataStore.KEY_PHOTO);
-                    DataStore.remove(DataStore.KEY_CACHE_TIME);
-                    // 课表"每天只查询一次"标记：清除后下次进入课表会重新查询识别
-                    DataStore.remove(DataStore.KEY_COURSES_FETCH);
-                    // 清 WebView DOM 存储（新闻等网页缓存），保留 Cookie（教务登录会话）
-                    try {
-                      webview.WebStorage.deleteAllData();
-                    } catch (e) {
-                      // ignore
-                    }
-                    // 释放 WebView 内存（参考 DailyNic_HMOS trimMemoryByPressureLevel）
-                    this.trimWebMemory();
-                    // 清空应用磁盘缓存（模块级+应用级，EL1+EL2 四个目录：WebView HTTP 缓存、导出临时文件等）
-                    this.clearAllCache();
-                    this.getUIContext().getPromptAction().showToast({ message: '已清除缓存（保留登录信息与设置）' });
-                    this.refreshCacheSize(500);
+                    this.doClearCache();
                   }
                 });
               }
@@ -1282,7 +1302,7 @@ export struct MineView {
             Divider().color($r('app.color.divider'))
             // 8. 关于（打开独立页面）
             SettingRow({
-              icon: '', title: '关于应用', value: 'v1.4.2', onTap: () => {
+              icon: '', title: '关于应用', value: 'v1.4.3', onTap: () => {
                 AppState.stack.pushPath({ name: Const.ROUTE_ABOUT });
               }
             })
@@ -1592,28 +1612,7 @@ export struct MineView {
             ]
           }).then((res) => {
             if (res.index === 1) {
-              DataStore.remove(DataStore.KEY_PROFILE);
-              DataStore.remove(DataStore.KEY_COURSES);
-              DataStore.remove(DataStore.KEY_TERM_SCORES);
-              DataStore.remove(DataStore.KEY_EXAMS);
-              DataStore.remove(DataStore.KEY_ACADEMIC);
-              DataStore.remove(DataStore.KEY_NOTICES);
-              DataStore.remove(DataStore.KEY_NOTICES_JWC);
-              DataStore.remove(DataStore.KEY_TEACHING_CAL);
-              DataStore.remove(DataStore.KEY_JWC_CAL);
-              DataStore.remove(DataStore.KEY_PHOTO);
-              DataStore.remove(DataStore.KEY_CACHE_TIME);
-              // 课表"每天只查询一次"标记：清除后下次进入课表会重新查询识别
-              DataStore.remove(DataStore.KEY_COURSES_FETCH);
-              try {
-                webview.WebStorage.deleteAllData();
-              } catch (e) {
-                // ignore
-              }
-              this.trimWebMemory();
-              this.clearAllCache();
-              this.getUIContext().getPromptAction().showToast({ message: '已清除缓存（保留登录信息与设置）' });
-              this.refreshCacheSize(500);
+              this.doClearCache();
             }
           });
         }
@@ -1654,7 +1653,7 @@ export struct MineView {
       Divider().color($r('app.color.divider'))
       // 8. 关于（打开独立页面）
       SettingRow({
-        icon: '', title: '关于应用', value: 'v1.4.2', onTap: () => {
+        icon: '', title: '关于应用', value: 'v1.4.3', onTap: () => {
           AppState.stack.pushPath({ name: Const.ROUTE_ABOUT });
         }
       })

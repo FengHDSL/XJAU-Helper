@@ -71,6 +71,10 @@ export struct WebSurface {
 
   /** WebView 组件出现：加载目标网页 */
   aboutToAppear(): void {
+    // 标记本会话已创建 Web 组件实例：MineView「清除缓存」的 WebStorage.deleteAllData /
+    // trimMemoryByPressureLevel 走 native 内核，应用内从未创建 Web 实例时直接调用会崩溃
+    // （native 崩溃不受 JS try-catch 保护），据此守卫跳过这两项清理
+    AppStorage.setOrCreate<boolean>('webInstanceCreated', true);
     this.loggedIn = false;
     this.bridging = false;
     this.bridgeAttempts = 0;
