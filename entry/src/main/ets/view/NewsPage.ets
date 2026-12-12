@@ -953,7 +953,8 @@ export struct NewsPage {
               this.getUIContext().getPromptAction().showToast({ message: '当前模式禁止使用' });
               return;
             }
-            AppState.webUrl = 'https://news.xjau.edu.cn/main.htm';
+            // 新版站点首页即根路径（旧版 /main.htm 已随改版下线，访问 404）
+            AppState.webUrl = 'https://news.xjau.edu.cn/';
             AppState.webTitle = '农大新闻 · 网页端';
             AppState.stack.pushPath({ name: Const.ROUTE_WEB_PAGE });
           }

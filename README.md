@@ -8,10 +8,10 @@
 
 一款为新疆农业大学学生打造的鸿蒙原生校园工具，集成登录、课表、成绩、考试、学业情况、校历信息、通知公告、空闲教室查询、农大新闻等常用功能于一体。注：非学校官方应用！非学校官方应用！
 
-[![Version](https://img.shields.io/badge/version-1.4.3-blue)](https://github.com/FengHDSL/XJAU-Helper/releases/tag/v1.4.3)
+[![Version](https://img.shields.io/badge/version-1.4.2-blue)](https://github.com/FengHDSL/XJAU-Helper/releases/tag/v1.4.2)
 [![HarmonyOS](https://img.shields.io/badge/HarmonyOS%20NEXT%20(API%2026)-orange)](https://developer.huawei.com/consumer/cn/harmonyos/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Release](https://img.shields.io/badge/download-HAP-success)](https://github.com/FengHDSL/XJAU-Helper/raw/release-assets/XJAU-Helper_v1.4.3.hap)
+[![Release](https://img.shields.io/badge/download-HAP-success)](https://github.com/FengHDSL/XJAU-Helper/raw/release-assets/XJAU-Helper_v1.4.2.hap)
 
 </div>
 
@@ -19,7 +19,7 @@
 
 ## 📦 下载安装
 
-- **GitHub Release**：[XJAU-Helper_v1.4.3.hap](https://github.com/FengHDSL/XJAU-Helper/raw/release-assets/XJAU-Helper_v1.4.3.hap)（[Release 页](https://github.com/FengHDSL/XJAU-Helper/releases/tag/v1.4.3)）
+- **GitHub Release**：[XJAU-Helper_v1.4.2.hap](https://github.com/FengHDSL/XJAU-Helper/raw/release-assets/XJAU-Helper_v1.4.2.hap)（[Release 页](https://github.com/FengHDSL/XJAU-Helper/releases/tag/v1.4.2)）
 - **GitHub**：[XJAU-Helper](https://github.com/FengHDSL/XJAU-Helper)
 - **Gitee**：[XJAU-Helper](https://gitee.com/pandasoos/XJAU-Helper)
 - **HAP Store资源站**：[新农助手](https://www.sydxky.cn/detail.php?id=796)
